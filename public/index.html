@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>꼬마 도슨트 - 명화 감상 질문 카드 생성기</title>
+  <meta name="description" content="명화를 올리면 아이 눈높이에 맞춘 감상 카드를 만들어 주는 교사용 웹앱" />
+
+  <!-- 글꼴: Pretendard Variable -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+  />
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: [
+                '"Pretendard Variable"',
+                'Pretendard',
+                '-apple-system',
+                'BlinkMacSystemFont',
+                'system-ui',
+                '"Apple SD Gothic Neo"',
+                '"Noto Sans KR"',
+                'sans-serif',
+              ],
+            },
+          },
+        },
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+        "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --ink: #2e2a47;
+      --body: #3f3b55;
+      --muted: #6b6880;
+      --faint: #8a879c;
+      --line: #e4e0f5;
+      --accent: #8e7cf0;
+      --accent-ink: #5b4bc4;
+    }
+
+    html {
+      background: #faf9ff;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--body);
+      background: transparent;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* 배경: 은은한 파스텔 톤 색상들이 자연스럽게 번지는 소프트 그라디언트 */
+    .soft-bg {
+      position: fixed;
+      inset: -10%;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 20%, #e6e0ff 0%, rgba(230, 224, 255, 0) 60%),
+        radial-gradient(circle at 85% 15%, #d9eeff 0%, rgba(217, 238, 255, 0) 60%),
+        radial-gradient(circle at 20% 85%, #ddf5e8 0%, rgba(221, 245, 232, 0) 60%),
+        radial-gradient(circle at 80% 80%, #ffe4ec 0%, rgba(255, 228, 236, 0) 60%),
+        #faf9ff;
+      filter: blur(40px);
+    }
+
+    /* 글자 */
+    .title {
+      margin: 0;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .subtitle {
+      margin: 10px 0 0;
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .hint {
+      font-size: 13px;
+      color: var(--faint);
+    }
+    .label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .optional {
+      margin-left: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--faint);
+    }
+
+    /* 카드 */
+    .glass {
+      background: rgba(255, 255, 255, 0.7);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(120, 110, 180, 0.08);
+    }
+
+    /* 업로드 영역 */
+    .dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      border: 1.5px dashed #cbc3f2;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.55);
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+    .dropzone:hover,
+    .dropzone:focus-visible,
+    .dropzone.is-over {
+      outline: none;
+      border-color: var(--accent);
+      background: rgba(238, 234, 254, 0.65);
+    }
+    .drop-icon {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      margin-bottom: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #eeeafe, #e3f0fd);
+      color: var(--accent-ink);
+    }
+    .drop-main {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--body);
+    }
+    .drop-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    .preview-box {
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid var(--line);
+    }
+    .preview-box img {
+      display: block;
+      max-width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+    .file-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .file-name span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #4fbf8b;
+    }
+
+    /* 학년군 */
+    .grade-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .grade-btn {
+      padding: 9px 18px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.8);
+      transition: all 0.15s;
+    }
+    .grade-btn:hover {
+      border-color: #cbc3f2;
+      color: var(--body);
+    }
+    .grade-btn[aria-pressed='true'] {
+      font-weight: 600;
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      background: #eeeafe;
+    }
+
+    /* 입력칸 */
+    .input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      font-size: 15px;
+      color: var(--body);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.85);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input::placeholder {
+      color: #b3b0c2;
+    }
+    .input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(142, 124, 240, 0.15);
+    }
+
+    /* 버튼 */
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 15px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #fff;
+      cursor: pointer;
+      border: 0;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #8e7cf0, #6fa8f5);
+      box-shadow: 0 6px 20px rgba(111, 140, 245, 0.25);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(111, 140, 245, 0.3);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .btn-soft {
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--body);
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--line);
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.85);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-soft:hover {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-copy {
+      padding: 2px 10px;
+      font-size: 13px;
+      color: var(--faint);
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 9999px;
+      background: transparent;
+      transition: all 0.15s;
+    }
+    .btn-copy:hover {
+      color: var(--tone-ink);
+      border-color: var(--tone-bg);
+      background: var(--tone-bg);
+    }
+
+    /* 로딩, 오류 */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid #dcd6fa;
+      border-top-color: var(--accent);
+      border-radius: 9999px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    .error-box {
+      margin-top: 20px;
+      padding: 12px 16px;
+      font-size: 15px;
+      color: #b4233c;
+      border: 1px solid #fbd5dc;
+      border-radius: 14px;
+      background: #fff1f3;
+    }
+
+    /* 결과 카드 */
+    .result-card {
+      padding: 24px;
+    }
+    .result-card[data-tone='violet'] {
+      --tone-ink: #6d5bd0;
+      --tone-bg: #eeeafe;
+    }
+    .result-card[data-tone='blue'] {
+      --tone-ink: #2f6fb5;
+      --tone-bg: #e3f0fd;
+    }
+    .result-card[data-tone='green'] {
+      --tone-ink: #2e8b62;
+      --tone-bg: #e2f5eb;
+    }
+    .result-card[data-tone='pink'] {
+      --tone-ink: #c2577a;
+      --tone-bg: #fde8ef;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-head-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .tone-dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--tone-ink);
+    }
+    .badge {
+      flex-shrink: 0;
+      display: inline-block;
+      min-width: 44px;
+      padding: 2px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.7;
+      text-align: center;
+      color: var(--tone-ink);
+      border-radius: 9999px;
+      background: var(--tone-bg);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .docent {
+      margin: 0;
+      white-space: pre-line;
+    }
+    .rows {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rows li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid rgba(228, 224, 245, 0.8);
+    }
+    .rows li:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .rows .badge {
+      margin-top: 1px;
+    }
+    .activity-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .materials {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 0 0 12px;
+    }
+    .steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+    .steps li {
+      position: relative;
+      padding: 4px 0 4px 34px;
+      counter-increment: step;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 6px;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--tone-ink);
+      border-radius: 9999px;
+      background: var(--tone-bg);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .meta {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* 토스트 */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      max-width: calc(100vw - 40px);
+      padding: 12px 18px;
+      font-size: 14px;
+      color: #fff;
+      border-radius: 14px;
+      background: rgba(46, 42, 71, 0.92);
+      box-shadow: 0 8px 24px rgba(46, 42, 71, 0.2);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    .print-only {
+      display: none;
+    }
+
+    /* 인쇄: 그림과 카드 4장만 A4 한 장에 */
+    @media print {
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+      html,
+      body {
+        background: #fff !important;
+      }
+      body {
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .soft-bg,
+      .no-print,
+      .toast {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      span.print-only {
+        display: inline !important;
+      }
+      main {
+        max-width: none !important;
+        padding: 0 !important;
+      }
+      .page-header {
+        margin-bottom: 4px !important;
+      }
+      .title {
+        font-size: 22px;
+      }
+      #result {
+        margin-top: 0 !important;
+      }
+      .print-figure {
+        margin: 10px 0 12px;
+      }
+      .print-figure img {
+        display: block;
+        max-height: 6cm;
+        max-width: 100%;
+        margin: 0 auto;
+        border-radius: 6px;
+      }
+      #cards {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+        margin-top: 0 !important;
+      }
+      .glass {
+        background: #fff !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+        border: 1px solid #dddddd !important;
+        border-radius: 12px;
+      }
+      .result-card {
+        padding: 12px 14px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .card-head {
+        margin-bottom: 8px;
+      }
+      .card-title,
+      .activity-title {
+        font-size: 15px;
+      }
+      .rows li {
+        padding: 6px 0;
+      }
+      #resultHead {
+        justify-content: center !important;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="soft-bg" aria-hidden="true"></div>
+
+  <main class="mx-auto max-w-4xl px-5 py-12 sm:py-16">
+    <!-- 1. 헤더 -->
+    <header class="page-header mb-10 text-center">
+      <h1 class="title">꼬마 도슨트<span class="print-only"> 감상 카드</span></h1>
+      <p class="subtitle no-print">명화를 올리면 아이 눈높이에 맞춘 감상 카드를 만들어 드려요</p>
+    </header>
+
+    <!-- 2~9. 입력 카드 -->
+    <section id="formCard" class="glass no-print p-6 sm:p-8" aria-label="감상 카드 만들기">
+      <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" />
+
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="그림 파일 올리기">
+        <div class="drop-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <circle cx="9" cy="10" r="1.8" />
+            <path d="M21 16l-5-5-8 8" />
+          </svg>
+        </div>
+        <p class="drop-main">여기를 클릭하거나 그림 파일을 끌어다 놓으세요</p>
+        <p class="drop-sub">jpg, png, webp · 최대 15MB · 저작권이 끝난 명화를 권장해요</p>
+      </div>
+
+      <div id="previewWrap" class="hidden">
+        <div class="preview-box">
+          <img id="previewImg" alt="올린 그림 미리보기" />
+        </div>
+        <div class="mt-3 flex items-center justify-between gap-3">
+          <span class="file-name"><span class="dot" aria-hidden="true"></span><span id="fileName"></span></span>
+          <button id="changeBtn" type="button" class="btn-soft">다른 그림 고르기</button>
+        </div>
+      </div>
+
+      <div class="mt-7">
+        <span class="label" id="gradeLabel">학년군</span>
+        <div class="grade-group" role="group" aria-labelledby="gradeLabel">
+          <button type="button" class="grade-btn" data-grade="1-2" aria-pressed="false">1~2학년</button>
+          <button type="button" class="grade-btn" data-grade="3-4" aria-pressed="true">3~4학년</button>
+          <button type="button" class="grade-btn" data-grade="5-6" aria-pressed="false">5~6학년</button>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-4 sm:grid-cols-2">
+        <label class="block">
+          <span class="label">작품 제목<span class="optional">선택</span></span>
+          <input id="titleInput" class="input" type="text" maxlength="60" placeholder="예: 수련" autocomplete="off" />
+        </label>
+        <label class="block">
+          <span class="label">작가<span class="optional">선택</span></span>
+          <input id="artistInput" class="input" type="text" maxlength="60" placeholder="예: 클로드 모네" autocomplete="off" />
+        </label>
+      </div>
+
+      <div id="codeWrap" class="mt-6 hidden">
+        <label class="block">
+          <span class="label">접속 코드</span>
+          <input id="codeInput" class="input" type="password" autocomplete="off" placeholder="안내받은 접속 코드를 입력해 주세요" />
+        </label>
+      </div>
+
+      <button id="submitBtn" type="button" class="btn-primary mt-8" disabled>감상 카드 만들기</button>
+
+      <div id="loading" class="loading hidden" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>꼬마 도슨트가 그림을 감상하는 중이에요...</span>
+      </div>
+
+      <div id="errorBox" class="error-box hidden" role="alert"></div>
+    </section>
+
+    <!-- 10. 결과 -->
+    <section id="result" class="mt-12 hidden" aria-live="polite">
+      <div id="resultHead" class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="card-title no-print" style="font-size: 22px">감상 카드</h2>
+          <p id="metaLine" class="meta"></p>
+        </div>
+        <div class="no-print flex gap-2">
+          <button id="copyAllBtn" type="button" class="btn-soft">전체 복사</button>
+          <button id="printBtn" type="button" class="btn-soft">인쇄하기</button>
+        </div>
+      </div>
+
+      <figure class="print-only print-figure">
+        <img id="printImg" alt="감상한 그림" />
+      </figure>
+
+      <div id="cards" class="mt-5 grid gap-5 md:grid-cols-2">
+        <article class="glass result-card" data-tone="violet">
+          <div class="card-head">
+            <div class="card-head-left"><span class="tone-dot" aria-hidden="true"></span><h3 class="card-title">도슨트 해설</h3></div>
+            <button type="button" class="btn-copy no-print" data-copy="docent">복사</button>
+          </div>
+          <p id="docentText" class="docent"></p>
+        </article>
+
+        <article class="glass result-card" data-tone="blue">
+          <div class="card-head">
+            <div class="card-head-left"><span class="tone-dot" aria-hidden="true"></span><h3 class="card-title">펠드만 감상 질문</h3></div>
+            <button type="button" class="btn-copy no-print" data-copy="questions">복사</button>
+          </div>
+          <ul id="questionList" class="rows"></ul>
+        </article>
+
+        <article class="glass result-card" data-tone="green">
+          <div class="card-head">
+            <div class="card-head-left"><span class="tone-dot" aria-hidden="true"></span><h3 class="card-title">조형 요소 찾기 미션</h3></div>
+            <button type="button" class="btn-copy no-print" data-copy="missions">복사</button>
+          </div>
+          <ul id="missionList" class="rows"></ul>
+        </article>
+
+        <article class="glass result-card" data-tone="pink">
+          <div class="card-head">
+            <div class="card-head-left"><span class="tone-dot" aria-hidden="true"></span><h3 class="card-title">따라 해 볼 표현 활동</h3></div>
+            <button type="button" class="btn-copy no-print" data-copy="activity">복사</button>
+          </div>
+          <p id="activityTitle" class="activity-title"></p>
+          <p class="materials"><span class="badge">준비물</span><span id="activityMaterials"></span></p>
+          <ol id="activitySteps" class="steps"></ol>
+        </article>
+      </div>
+    </section>
+
+    <p class="footer no-print">교사용 도구예요. 학생 사진이나 이름이 들어간 자료는 올리지 마세요.</p>
+  </main>
+
+  <!-- 11. 토스트 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

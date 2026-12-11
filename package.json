@@ -1,0 +1,9 @@
+{
+  "name": "kkoma-docent",
+  "version": "2.0.0",
+  "description": "꼬마 도슨트 - 명화 감상 질문 카드 생성기 (Vercel 배포용)",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
